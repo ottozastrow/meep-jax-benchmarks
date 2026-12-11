@@ -21,11 +21,21 @@ checks sensitivity to discretization separately from solver agreement.
 ## Running the benchmarks
 
 This repository contains the [benchmark scripts](python/examples) and
-recorded measurements. Running the scripts requires a separate serial
-Meep build with `meep.jax_backend` and the matching `_get_yee_data` Python
-binding. The backend source is still private pending submission to Meep.
-Short revision IDs in the report identify the Meep builds used for each
-experiment.
+recorded measurements. To run them, build the serial Python interface
+from the [proposed Meep backend](https://github.com/ottozastrow/meep-jax/tree/a5d8b459ea8fe7b43ba0016889596afe87603b15).
+The scripts require both `meep.jax_backend` and its `_get_yee_data` binding.
+See the [backend guide](https://github.com/ottozastrow/meep-jax/blob/a5d8b459ea8fe7b43ba0016889596afe87603b15/doc/docs/JAX_Backend.md)
+for JAX installation and device selection. Short revision IDs below
+identify development builds used for individual measurements.
+
+From the benchmark repository root, check out the solver in a separate
+directory and set `MEEP_SRC` for the 2D fixtures and test suite.
+
+```sh
+git clone --branch jax-native https://github.com/ottozastrow/meep-jax.git ../meep-jax
+export MEEP_SRC="$(cd ../meep-jax && pwd)"
+git -C "$MEEP_SRC" checkout --detach a5d8b459ea8fe7b43ba0016889596afe87603b15
+```
 
 You can verify the NVIDIA speedups from the recorded measurements with
 Python alone.
