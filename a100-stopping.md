@@ -214,7 +214,8 @@ with native Meep finite differences at the same step.
 
 Use serial, double-precision builds of the revisions in the
 [measurement file](a100-stopping.json). Rebuild the Python extension
-for each revision. The updated commit must be available in your checkout.
+for each revision. `b84a25e` has the same solver and tests as the
+measured `e76a1ec` with one documentation edit.
 Use Python 3.12 and JAX 0.6.2 with CUDA 12. From the benchmark repository,
 point `PYTHONPATH` at the selected build's Python directory and set
 
@@ -243,10 +244,12 @@ replay = np.load("replay.npy")
 print(np.linalg.norm(adaptive - replay) / np.linalg.norm(replay))
 ```
 
-To reproduce every timed row, run this loop once per build, setting
+To repeat every timed row, run this loop once per build, setting
 `REVISION` to `original`, `draft` or `updated` to match the active binding.
 Each call to [the benchmark](python/examples/benchmark_jax_revision.py)
-uses a fresh process. The saved gradients are named by row ID.
+uses a fresh process. The saved gradients are named by row ID. The
+driver now checks for changes in step count or flux across repeats
+and validates the gradient before saving it. Checks run outside the timers.
 
 ```sh
 REVISION=updated python - <<'PY'
@@ -268,8 +271,10 @@ for row in results["runs"]:
 PY
 ```
 
-Run the native [time convergence checks](python/examples/check_decay.py)
-on the updated build. The script advances each geometry only once.
+The native [time convergence checks](python/examples/check_decay.py)
+and [sensitivity check](python/examples/check_sensitivity.py) also run
+without JAX on upstream double-precision Meep with the flux decay rule.
+The first script advances each geometry only once.
 
 ```sh
 for guide in medium large dispersive; do

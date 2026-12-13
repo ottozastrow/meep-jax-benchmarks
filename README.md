@@ -3,8 +3,8 @@
 These benchmarks compare the proposed JAX time-stepping backend for
 [Meep](https://github.com/NanoComp/meep) with its native serial solver.
 The main comparison uses four 3D waveguide grids, from 81,920 to 4,194,304
-cells. Each GPU is compared with a CPU in the same machine at the same
-field precision.
+cells. The table compares each GPU with the CPU in the same machine at
+matching precision.
 
 | GPU | CPU baseline | Fields | Warm speedup | Largest relative L2 flux error vs. double-precision Meep |
 |---|---|---|---:|---:|
@@ -18,17 +18,22 @@ below also include first-run costs. For repeated designs, see the
 The [grid refinement study](#3d-grid-run-time-and-pml-convergence)
 checks sensitivity to discretization separately from solver agreement.
 
-The fixed step counts measure throughput. For example, on the medium
-guide the flux spectrum at 1,000 steps still differed by 81% from the
-12,000-step spectrum. The [A100 revision comparison](a100-stopping.md)
+The fixed step counts measure throughput. On the large guide, the pulse
+had barely reached the monitor at 1,000 steps. The [A100 comparison](a100-stopping.md)
 measures early stopping, gradient memory and agreement with longer runs.
+For inverse design, see [how the derivative changes with run time](a100-stopping.md#does-the-gradient-settle-with-the-flux).
 
 ## Running the benchmarks
 
-This repository contains the [benchmark scripts](python/examples) and
-recorded measurements. To run them, build the serial Python interface
-from the [proposed Meep backend](https://github.com/ottozastrow/meep-jax/tree/a5d8b459ea8fe7b43ba0016889596afe87603b15).
-The scripts require both `meep.jax_backend` and its `_get_yee_data` binding.
+Choose a build for the measurement you want to reproduce.
+
+- **Original fixed-step timings** use `a5d8b45`. The checkout commands below select this revision.
+- **Adaptive stopping and dispersion** use newer revisions. Follow the [A100 instructions](a100-stopping.md#reproduction) for the three builds. For the 33-test M3 run, use `b84a25e`.
+- **Native convergence checks** require double-precision Meep. I checked the dispersive results on upstream `75a4bbf` with JAX disabled.
+
+The [JAX benchmarks](python/examples) require both `meep.jax_backend`
+and its `_get_yee_data` binding. Rebuild the serial Python interface
+after switching solver revisions.
 See the [backend guide](https://github.com/ottozastrow/meep-jax/blob/a5d8b459ea8fe7b43ba0016889596afe87603b15/doc/docs/JAX_Backend.md)
 for JAX installation and device selection. Short revision IDs below
 identify development builds used for individual measurements.
@@ -109,12 +114,17 @@ stepping and flux readback, plus compilation for JAX. Imports and device
 discovery are outside the timer. Warm times are medians of three additional
 synchronized solves. All times are seconds.
 
-| Case | Existing Meep solver, serial CPU total | Serial CPU solve | GPU FP64 first | GPU FP64 warm | GPU FP32 first | GPU FP32 warm |
-|---|---:|---:|---:|---:|---:|---:|
-| Small | 1.38 | 1.24 | 0.72 | 0.0486 | 0.82 | 0.0231 |
-| Medium | 11.93 | 10.95 | 2.05 | 0.4323 | 1.92 | 0.1994 |
-| Refined | 15.91 | 14.87 | 2.22 | 0.5185 | 2.07 | 0.2386 |
-| Large | 70.49 | 64.62 | 9.39 | 2.8344 | 7.96 | 1.3227 |
+| Case | Serial Meep CPU total | CPU solve | GPU FP64 first | GPU FP64 warm | FP64 warm speedup | GPU FP32 first | GPU FP32 warm |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Small | 1.38 | 1.24 | 0.72 | 0.0486 | 25.4× | 0.82 | 0.0231 |
+| Medium | 11.93 | 10.95 | 2.05 | 0.4323 | 25.3× | 1.92 | 0.1994 |
+| Refined | 15.91 | 14.87 | 2.22 | 0.5185 | 28.7× | 2.07 | 0.2386 |
+| Large | 70.49 | 64.62 | 9.39 | 2.8344 | 22.8× | 7.96 | 1.3227 |
+
+Warm speedup divides the unrounded CPU solve time by the median FP64
+GPU solve time. Comparing first totals including setup instead gives
+1.9×–7.5×. The FP64 plan was compiled after the FP32 plan, so these
+first totals exclude process and GPU initialization.
 
 The largest relative L2 error in three-bin flux was 3.47e-15 for FP64
 and below 7.4e-7 for FP32. All 24 tests in the suite at the time of this benchmark passed on the GPU.
@@ -128,6 +138,35 @@ for case in small medium refined large; do
     python python/examples/benchmark_jax.py --device gpu --both --case "$case"
 done
 ```
+
+<details>
+<summary>Why use a separate loop? Comparison with a native CUDA prototype</summary>
+
+I also tested CUDA kernels inside Meep’s native loop. The prototype
+preserved CPU continuation and used Meep’s Fourier monitors. Both paths
+used float32 fields and the same grids on a single RTX 3090. The
+[measurements](native-vs-jax.jsonl) come from an earlier prototype
+with Meep 1.35.0 and a JAX 0.6.2 build at `941f2b0`.
+
+| Grid | CUDA first (s) | JAX first (s) | CUDA loop (s) | JAX warm (s) | Reduction in loop time |
+|---|---:|---:|---:|---:|---:|
+| Small | 0.522 | 1.008 | 0.0434 | 0.0234 | 46.0% |
+| Medium | 1.545 | 1.936 | 0.2773 | 0.1998 | 28.0% |
+| Large | 9.591 | 8.137 | 1.5262 | 1.3198 | 13.5% |
+| Refined | 1.759 | 1.882 | 0.3417 | 0.2396 | 29.9% |
+
+First times include setup and compilation for JAX. Each backend used one
+process for all four cases, so only the small case started in a fresh
+process. The final two timing columns are medians of three later trials.
+The CUDA loop includes sample transfers and CPU Fourier accumulation.
+It excludes the first CPU step, upload and final state restoration.
+The JAX run returns the spectrum and keeps the final fields on the GPU.
+
+Each raw trial lists setup, first step plus upload (zero for JAX), loop
+and total time, in seconds. These are historical measurements. The
+prototype kernels are outside this repository.
+
+</details>
 
 ## Apple M3 GPU and CPU
 

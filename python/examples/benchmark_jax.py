@@ -5,11 +5,9 @@ import json
 from statistics import median
 from time import perf_counter
 
-import jax
 import numpy as np
 
 import meep as mp
-from meep import jax_backend
 
 # The refined case keeps all physical dimensions and the stop time fixed.
 GUIDES = {
@@ -140,6 +138,10 @@ def reference(name):
 
 
 def run(name, device, dtype, repeats, baseline):
+    import jax
+
+    from meep import jax_backend
+
     steps, ref, native_setup, native_solve = baseline
     sim = build(name)
     try:
@@ -195,6 +197,8 @@ def run(name, device, dtype, repeats, baseline):
 
 
 if __name__ == "__main__":
+    import jax
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--case",

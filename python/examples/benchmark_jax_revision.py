@@ -5,12 +5,10 @@ import json
 from statistics import median
 from time import perf_counter
 
-import jax
 import numpy as np
 from benchmark_jax import GUIDES, build
 
 import meep as mp
-from meep import jax_backend
 
 
 def dispersive_guide():
@@ -47,6 +45,10 @@ def dispersive_guide():
 
 
 def measure(case, steps, stop, platform, gradient, repeats, save_gradient):
+    import jax
+
+    from meep import jax_backend
+
     device = jax.devices(platform)[0]
     sim = dispersive_guide() if case == "dispersive" else build(case)
     kwargs = {}
@@ -65,16 +67,22 @@ def measure(case, steps, stop, platform, gradient, repeats, save_gradient):
     setup = perf_counter() - start
     sim.reset_meep()
     times = []
-    for _ in range(repeats + 1):
+    for trial in range(repeats + 1):
         start = perf_counter()
         result = jax.block_until_ready(plan.run())
-        flux = np.asarray(result.flux[0])
+        current = np.asarray(result.flux[0])
         times.append(perf_counter() - start)
-        if result.electric.device != device or not np.all(np.isfinite(flux)):
+        if result.electric.device != device or not np.all(np.isfinite(current)):
             raise RuntimeError("Invalid result or wrong device")
-        n = int(getattr(result, "steps", steps))
-        if stop != "fixed" and (not result.converged or n >= steps):
-            raise RuntimeError(f"{stop} failed to converge within {steps} steps")
+        count = int(getattr(result, "steps", steps))
+        if stop != "fixed" and (not result.converged or count >= steps):
+            raise RuntimeError(f"{stop} did not stop before the cap of {steps} steps")
+        if trial == 0:
+            n, flux = count, current
+        else:
+            if count != n:
+                raise RuntimeError(f"Repeat stopped at step {count}, expected {n}")
+            np.testing.assert_allclose(current, flux, rtol=1e-9, atol=1e-12)
         del result
 
     row = {
@@ -114,11 +122,12 @@ def measure(case, steps, stop, platform, gradient, repeats, save_gradient):
         stats = device.memory_stats() or {}
         row["peak_bytes"] = stats.get("peak_bytes_in_use")
         np.testing.assert_allclose(value, flux[1], rtol=1e-9, atol=1e-12)
+        norm = float(jax.numpy.linalg.norm(grad))
+        if not np.isfinite(norm) or norm == 0:
+            raise RuntimeError(f"Invalid gradient norm {norm} for {case} at step {n}")
+        row["gradient_norm"] = norm
         if save_gradient:
             np.save(save_gradient, np.asarray(grad))
-        row["gradient_norm"] = float(jax.numpy.linalg.norm(grad))
-        if not np.isfinite(row["gradient_norm"]) or row["gradient_norm"] <= 0:
-            raise RuntimeError("Invalid gradient")
     return row
 
 
