@@ -1,4 +1,9 @@
-# A100 comparison of the original and updated JAX backend
+# A100 benchmarks for fixed and adaptive JAX runs
+
+The tables compare the original fixed-step solver (`a5d8b45`) with the
+adaptive revision (`e76a1ec`, labeled “updated”). The later simplified
+backend retains field and DFT decay. Flux decay was an earlier experiment.
+Flux measurements remain available with any stopping rule.
 
 Fixed-step performance changed little. On the 4.19-million-cell guide,
 the updated solver took 1.209 s per warm solve, down from 1.214 s.
@@ -11,8 +16,48 @@ relative to running to the cap. Replaying the same steps without checks
 was faster still. For inverse design, also check [how the derivative
 changes with run time](#does-the-gradient-settle-with-the-flux).
 
-The tables compare JAX revisions on one GPU. See the [CPU comparison](README.md#same-host-comparison)
+The timed runs used one GPU. See the [CPU comparison](README.md#same-host-comparison)
 for speedups relative to native Meep.
+
+## Verification of the simplified backend
+
+All 34 [backend tests](https://github.com/ottozastrow/meep-jax/blob/6104de366a83a02e8f55b1ac149cc7d932e4cd14/python/tests/test_jax_backend.py)
+at `6104de3` passed on an NVIDIA A100 PCIe 80 GB and the Apple M3 CPU.
+This revision checks field decay using amplitudes to avoid squaring
+weak signals in float32. It also rejects invalid DFT time bounds.
+
+In a separate double-precision check, JAX and native Meep independently
+stopped the [dispersive guide](#dispersive-waveguide) at step 1,351 of
+4,000. Relative L2 error across the three flux bins was 5.94 × 10⁻¹⁵
+on the A100 against the host CPU and 6.19 × 10⁻¹⁵ on the M3 CPU.
+These are comparisons at the same step. The [longer runs](#how-close-was-the-spectrum-to-a-longer-run)
+measure how the spectrum changes with additional steps.
+
+To repeat the check, build `6104de3` in double precision, install JAX 0.6.2
+for your device and run from the benchmark repository root.
+
+```sh
+JAX_ENABLE_X64=1 python - <<'PY'
+import sys
+sys.path.insert(0, "python/examples")
+import jax
+import numpy as np
+import meep as mp
+from meep import jax_backend
+from benchmark_jax_revision import dispersive_guide
+
+sim = dispersive_guide()
+stop = mp.stop_when_dft_decayed(tol=1e-4, minimum_run_time=12)
+plan = jax_backend.prepare(sim, 4000, dtype=np.float64, until_after_sources=stop)
+result = jax.block_until_ready(plan.run())
+sim.run(until_after_sources=[stop, lambda s: s.timestep() >= 4000])
+ref = np.asarray(mp.get_fluxes(sim.dft_objects[0]))
+error = np.linalg.norm(np.asarray(result.flux[0]) - ref) / np.linalg.norm(ref)
+print(result.electric.device, int(result.steps), sim.timestep(), error)
+assert result.converged and int(result.steps) == sim.timestep()
+assert error < 1e-10
+PY
+```
 
 ## Fixed-length runs
 

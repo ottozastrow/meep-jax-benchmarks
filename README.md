@@ -1,7 +1,7 @@
 # Meep JAX benchmarks
 
-These benchmarks compare the proposed JAX time-stepping backend for
-[Meep](https://github.com/NanoComp/meep) with its native serial solver.
+These benchmarks compare [Meep's proposed JAX backend](https://github.com/NanoComp/meep/pull/3394)
+with its native serial solver.
 The main comparison uses four 3D waveguide grids, from 81,920 to 4,194,304
 cells. The table compares each GPU with the CPU in the same machine at
 matching precision.
@@ -28,13 +28,14 @@ For inverse design, see [how the derivative changes with run time](a100-stopping
 Choose a build for the measurement you want to reproduce.
 
 - **Original fixed-step timings** use `a5d8b45`. The checkout commands below select this revision.
-- **Adaptive stopping and dispersion** use newer revisions. Follow the [A100 instructions](a100-stopping.md#reproduction) for the three builds. For the 33-test M3 run, use `b84a25e`.
+- **Adaptive stopping and dispersion** use newer revisions. Follow the [A100 instructions](a100-stopping.md#reproduction) for the three builds. For the 33-test M3 run, use `b84a25e`. Reproduce flux-decay timings with `e76a1ec`.
+- **Current validation** covers the [simplified backend](https://github.com/ottozastrow/meep-jax/blob/6104de366a83a02e8f55b1ac149cc7d932e4cd14/doc/docs/JAX_Backend.md) at `6104de3`. It accepts one field or DFT decay condition with a time or step limit. See the [34-test results and three-frequency check](a100-stopping.md#verification-of-the-simplified-backend).
 - **Native convergence checks** require double-precision Meep. I checked the dispersive results on upstream `75a4bbf` with JAX disabled.
 
 The [JAX benchmarks](python/examples) require both `meep.jax_backend`
 and its `_get_yee_data` binding. Rebuild the serial Python interface
 after switching solver revisions.
-See the [backend guide](https://github.com/ottozastrow/meep-jax/blob/a5d8b459ea8fe7b43ba0016889596afe87603b15/doc/docs/JAX_Backend.md)
+See the [original backend guide](https://github.com/ottozastrow/meep-jax/blob/a5d8b459ea8fe7b43ba0016889596afe87603b15/doc/docs/JAX_Backend.md)
 for JAX installation and device selection. Short revision IDs below
 identify development builds used for individual measurements.
 
