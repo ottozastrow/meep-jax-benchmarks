@@ -18,6 +18,11 @@ below also include first-run costs. For repeated designs, see the
 The [grid refinement study](#3d-grid-run-time-and-pml-convergence)
 checks sensitivity to discretization separately from solver agreement.
 
+The fixed step counts measure throughput. For example, on the medium
+guide the flux spectrum at 1,000 steps still differed by 81% from the
+12,000-step spectrum. The [A100 revision comparison](a100-stopping.md)
+measures early stopping, gradient memory and agreement with longer runs.
+
 ## Running the benchmarks
 
 This repository contains the [benchmark scripts](python/examples) and
