@@ -131,12 +131,15 @@ done
 
 ## Apple M3 GPU and CPU
 
-The `jax-graft` Metal plugin is experimental, but all 22 backend tests
-passed on the M3 GPU with JAX 0.12.1 and `jax-graft` 0.0.5 on
-macOS 26.3. The run selected `mtl:0` and disabled
-x64. In this configuration the double-precision test checks that the
-backend rejects a request for float64. The [measurement records](jax-m3.jsonl)
-include the test names, timings and numerical checks.
+All 33 tests at `b84a25e` passed on the M3 GPU (23.785 s) and CPU
+(21.925 s), including the case where the first decay check happens
+before the pulse reaches the monitor. These times cover the entire test
+suite. The simulation timings below are from earlier benchmark runs.
+
+The GPU used `mtl:0` on macOS 26.3 with JAX 0.12.1 and the experimental
+`jax-graft` 0.0.5 Metal backend. Both test runs disabled x64, so the
+double-precision test checks rejection of float64 requests. The
+[measurement records](jax-m3.jsonl) include both sets of test names.
 
 ### 3D forward solves
 
