@@ -29,7 +29,8 @@ Choose a build for the measurement you want to reproduce.
 
 - **Original fixed-step timings** use `a5d8b45`. The checkout commands below select this revision.
 - **Adaptive stopping and dispersion** use newer revisions. Follow the [A100 instructions](a100-stopping.md#reproduction) for the three builds. For the 33-test M3 run, use `b84a25e`. Reproduce flux-decay timings with `e76a1ec`.
-- **Current validation** covers the [simplified backend](https://github.com/ottozastrow/meep-jax/blob/6104de366a83a02e8f55b1ac149cc7d932e4cd14/doc/docs/JAX_Backend.md) at `6104de3`. It accepts one field or DFT decay condition with a time or step limit. See the [34-test results and three-frequency check](a100-stopping.md#verification-of-the-simplified-backend).
+- **Complex fields and mirror symmetry** at `b31c0e4` include [CUDA test results, full and reduced grids and reproduction steps](symmetry.md).
+- **Earlier validation** covers the [simplified backend](https://github.com/ottozastrow/meep-jax/blob/6104de366a83a02e8f55b1ac149cc7d932e4cd14/doc/docs/JAX_Backend.md) at `6104de3`. It accepts one field or DFT decay condition with a time or step limit. See the [34-test results and three-frequency check](a100-stopping.md#verification-of-the-simplified-backend).
 - **Native convergence checks** require double-precision Meep. I checked the dispersive results on upstream `75a4bbf` with JAX disabled.
 
 The [JAX benchmarks](python/examples) require both `meep.jax_backend`
